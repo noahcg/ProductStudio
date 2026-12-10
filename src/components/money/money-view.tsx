@@ -1,61 +1,237 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarDays, ChevronUp, Globe, Pencil, Plus, ReceiptText, Tags, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { monthlyAmount, suggestedSpendCategories, type BillingPeriod, type Expense, type ExpenseInput, type Product, type SpendTrendPoint } from "@/lib/domain";
 import type { Spend } from "@/lib/domain/views";
-import { Card, CardHeader, Badge, Button, Field, Input, PageHeading, Select } from "@/components/ui";
-import { Donut } from "@/components/donut";
-import { integrationIcons } from "@/components/icons";
+import { Button, Field, Input, PageHeading, Select, WorkspaceSection } from "@/components/ui";
+import { EditorDialog } from "@/components/layout/editor-dialog";
 import { currency, cn } from "@/lib/utils";
 import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from "@/app/money/actions";
 
-const billingPeriods: BillingPeriod[] = ["monthly", "yearly"];
 type Modal = { mode: "closed" } | { mode: "new" } | { mode: "edit"; expense: Expense };
 
-export function MoneyView({ spend, spendTotal, expenses, spendTrend, products }: { spend: Spend["categories"]; spendTotal: number; expenses: Expense[]; spendTrend: SpendTrendPoint[]; products: Product[] }) {
+export function MoneyView({ spend, spendTotal, expenses, spendTrend, products }: {
+  spend: Spend["categories"];
+  spendTotal: number;
+  expenses: Expense[];
+  spendTrend: SpendTrendPoint[];
+  products: Product[];
+}) {
   const [modal, setModal] = useState<Modal>({ mode: "closed" });
   const [error, setError] = useState<string | null>(null);
+  const [productFilter, setProductFilter] = useState("all");
   const [pending, startTransition] = useTransition();
-  const previous = spendTrend.length > 1 ? spendTrend[spendTrend.length - 2].amount : 0;
-  const delta = previous ? ((spendTotal - previous) / previous) * 100 : 0;
-  const maxTrend = Math.max(...spendTrend.map((point) => point.amount), 1);
-  const hasTrend = spendTrend.length >= 2;
-  const perProduct = products.map((product) => ({ product, amount: expenses.filter((expense) => expense.productId === product.id).reduce((total, expense) => total + monthlyAmount(expense), 0) })).filter((item) => item.amount > 0).sort((a, b) => b.amount - a.amount);
-  const close = () => { setModal({ mode: "closed" }); setError(null); };
-  const submit = (input: ExpenseInput) => {
+
+  const productsById = new Map(products.map((product) => [product.id, product.name]));
+  const totals = new Map<string, number>();
+  for (const expense of expenses) {
+    const id = expense.productId ?? "";
+    totals.set(id, (totals.get(id) ?? 0) + monthlyAmount(expense));
+  }
+  const productTotals = [...totals.entries()].filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1]);
+  const filtered = expenses.filter((expense) => productFilter === "all" || (expense.productId ?? "") === productFilter);
+  const subtotal = productFilter === "all" ? spendTotal : totals.get(productFilter) ?? 0;
+  const previous = spendTrend.at(-2)?.amount;
+  const change = previous === undefined ? undefined : spendTotal - previous;
+
+  function openModal(next: Modal) {
+    setError(null);
+    setModal(next);
+  }
+
+  function submit(input: ExpenseInput) {
     setError(null);
     const editing = modal.mode === "edit" ? modal.expense : null;
     startTransition(async () => {
       const result = editing ? await updateExpenseAction(editing.id, input) : await createExpenseAction(input);
       if (!result.ok) return setError(result.error);
-      close();
+      openModal({ mode: "closed" });
     });
-  };
-  const remove = (expense: Expense) => {
-    if (!confirm(`Delete ${expense.service}? This can't be undone.`)) return;
-    startTransition(async () => { const result = await deleteExpenseAction(expense.id); if (!result.ok) setError(result.error); });
-  };
-  return <div>
-    <PageHeading title="Money" subtitle="Track the monthly costs of running and developing your products." right={<Button variant="primary" onClick={() => setModal({ mode: "new" })}><Plus className="h-4 w-4" /> Add expense</Button>} />
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
-      <Card className="p-5"><CardHeader title="This month" className="px-0 pt-0" /><div className="mt-3 flex items-end gap-3"><div className="text-4xl font-bold tracking-tight text-fg">{currency(spendTotal)}</div>{previous > 0 && <span className={cn("mb-1.5 flex items-center gap-0.5 text-xs font-medium", delta >= 0 ? "text-warning" : "text-success")}><ChevronUp className={cn("h-3.5 w-3.5", delta < 0 && "rotate-180")} />{Math.abs(delta).toFixed(1)}% vs last month</span>}</div>{spend.length ? <div className="mt-5 flex items-center gap-5"><Donut segments={spend} size={140}><div><div className="text-[11px] uppercase tracking-wide text-faint">Total</div><div className="text-lg font-bold text-fg">{currency(spendTotal)}</div></div></Donut><ul className="flex-1 space-y-3">{spend.map((category) => <li key={category.label} className="text-sm"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: category.color }} /><span className="flex-1 text-muted">{category.label}</span><span className="font-medium text-fg">{currency(category.amount)}</span></div><div className="mt-1 pl-[18px]"><div className="h-1 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full" style={{ width: `${Math.round((category.amount / spendTotal) * 100)}%`, background: category.color }} /></div></div></li>)}</ul></div> : <p className="mt-5 text-sm text-muted">No expenses recorded yet. Add domains or shared development tools to get started.</p>}</Card>
-      <Card className="flex flex-col p-5">{hasTrend ? <><CardHeader title="6-month trend" className="px-0 pt-0" /><div className="mt-6 flex flex-1 items-end justify-between gap-3">{spendTrend.map((point, index) => { const last = index === spendTrend.length - 1; return <div key={point.month} className="flex flex-1 flex-col items-center gap-2"><div className="text-xs font-medium text-muted">{currency(point.amount)}</div><div className="flex h-40 w-full items-end"><div className={cn("w-full rounded-t-lg transition-all", last ? "bg-accent" : "bg-line-strong")} style={{ height: `${Math.round((point.amount / maxTrend) * 100)}%` }} /></div><div className={cn("text-xs", last ? "font-semibold text-fg" : "text-faint")}>{point.month}</div></div>; })}</div></> : <><CardHeader title="Cost coverage" className="px-0 pt-0" /><div className="mt-5 flex flex-1 flex-col justify-between"><div className="grid grid-cols-2 gap-3"><SnapshotStat icon={<ReceiptText className="h-4 w-4" />} label="Tracked expenses" value={String(expenses.length)} /><SnapshotStat icon={<Tags className="h-4 w-4" />} label="Categories" value={String(spend.length)} /><SnapshotStat icon={<CalendarDays className="h-4 w-4" />} label="Trend status" value="Building history" className="col-span-2" /></div><p className="mt-6 max-w-md text-sm leading-6 text-muted">Your monthly costs are being tracked. Once another billing period is recorded, comparisons and your six-month trend will appear here.</p></div></>}</Card>
-    </div>
-    <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <Card><CardHeader title="Expenses" action={<span className="text-xs text-muted">{expenses.length} line items</span>} /><table className="w-full text-sm"><thead><tr className="border-b border-line text-left text-xs text-faint"><th className="px-5 py-2.5 font-medium">Service</th><th className="px-5 py-2.5 font-medium">Product</th><th className="px-5 py-2.5 font-medium">Category</th><th className="px-5 py-2.5 text-right font-medium">Cost</th><th className="w-20 px-3 py-2.5" /></tr></thead><tbody>{expenses.map((expense) => { const Icon = expense.integration ? integrationIcons[expense.integration] : Globe; const product = expense.productId ? products.find((item) => item.id === expense.productId) : undefined; return <tr key={expense.id} className="border-b border-line/60 last:border-0"><td className="px-5 py-3"><div className="flex items-center gap-2.5"><span className="grid h-7 w-7 place-items-center rounded-lg bg-surface-2 text-muted"><Icon className="h-3.5 w-3.5" /></span><span className="font-medium text-fg">{expense.service}</span></div></td><td className="px-5 py-3 text-muted">{product?.name ?? "Studio"}</td><td className="px-5 py-3"><Badge tone="neutral">{expense.category}</Badge></td><td className="px-5 py-3 text-right font-medium text-fg">{currency(expense.amount)}<span className="ml-1 text-xs font-normal text-faint">/{expense.billingPeriod === "yearly" ? "yr" : "mo"}</span></td><td className="px-3 py-3"><div className="flex justify-end gap-1"><Button aria-label={`Edit ${expense.service}`} variant="ghost" onClick={() => setModal({ mode: "edit", expense })}><Pencil className="h-3.5 w-3.5" /></Button><Button aria-label={`Delete ${expense.service}`} variant="ghost" onClick={() => remove(expense)} disabled={pending}><Trash2 className="h-3.5 w-3.5 text-danger" /></Button></div></td></tr>; })}</tbody><tfoot><tr><td colSpan={3} className="px-5 py-3 text-sm font-medium text-muted">Monthly equivalent</td><td className="px-5 py-3 text-right text-base font-bold text-fg">{currency(spendTotal)}</td><td /></tr></tfoot></table></Card>
-      <Card><CardHeader title="Spend by product" />{perProduct.length ? <ul className="space-y-3 p-5 pt-3">{perProduct.map(({ product, amount }) => <li key={product.id}><div className="flex items-center gap-2.5 text-sm"><span className="grid h-7 w-7 place-items-center rounded-lg bg-surface-2 text-muted"><Globe className="h-3.5 w-3.5" /></span><span className="flex-1 font-medium text-fg">{product.name}</span><span className="font-medium text-fg">{currency(amount)}</span></div><div className="mt-1.5 pl-[38px]"><div className="h-1.5 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((amount / spendTotal) * 100)}%` }} /></div></div></li>)}</ul> : <p className="p-5 pt-3 text-sm text-muted">Assign an expense to a product to see it here.</p>}</Card>
-    </div>
-    <ExpenseForm key={modal.mode === "edit" ? modal.expense.id : modal.mode} open={modal.mode !== "closed"} initial={modal.mode === "edit" ? modal.expense : undefined} products={products} pending={pending} error={error} onSubmit={submit} onClose={close} />
-  </div>;
+  }
+
+  function remove(expense: Expense) {
+    if (!confirm(`Delete “${expense.service}”?`)) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await deleteExpenseAction(expense.id);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  return (
+    <>
+      <PageHeading title="Money" subtitle="Track recurring product costs and monthly spending." />
+      <div className="app-workspace workspace-layout">
+        <div className="workspace-main">
+          <div className="workspace-toolbar justify-between">
+            <Select aria-label="Filter expenses by product" value={productFilter} onChange={(event) => setProductFilter(event.target.value)} className="w-auto max-w-full bg-bg-elevated">
+              <option value="all">All expenses</option>
+              <option value="">Studio-wide</option>
+              {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+            </Select>
+            <Button variant="primary" onClick={() => openModal({ mode: "new" })}><Plus size={16} /> Add expense</Button>
+          </div>
+          {error && modal.mode === "closed" && <p role="alert" className="px-5 py-3 text-sm text-danger">{error}</p>}
+          <WorkspaceSection title="Expense ledger" action={<span className="text-xs tabular-nums text-muted" aria-live="polite">{filtered.length} {filtered.length === 1 ? "expense" : "expenses"}</span>}>
+            {filtered.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-5">
+                <p className="text-sm text-muted">{productFilter === "all" ? "No expenses recorded yet." : "No expenses for this selection."}</p>
+                {productFilter !== "all" && <Button variant="link" onClick={() => setProductFilter("all")}>Show all</Button>}
+              </div>
+            ) : (
+              <table className="w-full table-fixed text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line text-xs text-muted">
+                    <th scope="col" className="py-2 pr-2 font-medium">Service</th>
+                    <th scope="col" className="hidden w-[22%] px-2 font-medium sm:table-cell">Product</th>
+                    <th scope="col" className="hidden w-[16%] px-2 font-medium lg:table-cell">Category</th>
+                    <th scope="col" className="w-[5.4rem] px-2 text-right font-medium sm:w-28">Billed</th>
+                    <th scope="col" className="w-16 text-right"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filtered.map((expense) => {
+                    const productName = expense.productId ? productsById.get(expense.productId) ?? "Unlisted product" : "Studio-wide";
+                    return (
+                      <tr key={expense.id}>
+                        <th scope="row" className="py-3 pr-2 text-left font-medium">
+                          {expense.service}
+                          <span className="mt-1 block text-xs font-normal text-muted sm:hidden">{productName}</span>
+                          <span className="mt-1 block text-xs font-normal text-muted lg:hidden">{expense.category}</span>
+                        </th>
+                        <td className="hidden px-2 py-3 text-muted sm:table-cell">{productName}</td>
+                        <td className="hidden px-2 py-3 text-muted lg:table-cell">{expense.category}</td>
+                        <td className="px-2 py-3 text-right tabular-nums">{currency(expense.amount)} <span className="text-xs text-muted">/{expense.billingPeriod === "yearly" ? "yr" : "mo"}</span></td>
+                        <td className="py-3">
+                          <div className="flex justify-end">
+                            <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-surface-2" title="Edit expense" aria-label={`Edit ${expense.service}`} disabled={pending} onClick={() => openModal({ mode: "edit", expense })}><Pencil size={14} /></Button>
+                            <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-surface-2 hover:text-danger" title="Delete expense" aria-label={`Delete ${expense.service}`} disabled={pending} onClick={() => remove(expense)}><Trash2 size={14} /></Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="border-t border-line">
+                  <tr>
+                    <th scope="row" className="py-2 pr-2 text-left text-xs font-medium text-muted">Monthly equivalent</th>
+                    <td className="hidden sm:table-cell" />
+                    <td className="hidden lg:table-cell" />
+                    <td className="px-2 text-right font-semibold tabular-nums">{currency(subtotal)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            )}
+          </WorkspaceSection>
+          <WorkspaceSection title="Spending trend">
+            {spendTrend.length < 2 ? <p className="text-sm text-muted">A trend will appear once two months of spending are available.</p> : <SpendTrend points={spendTrend} />}
+          </WorkspaceSection>
+        </div>
+        <aside className="workspace-aside" aria-label="Spending breakdown">
+          <WorkspaceSection title="Monthly total">
+            <p className="text-2xl font-semibold tabular-nums">{currency(spendTotal)}</p>
+            {change !== undefined && <p className="mt-1 text-xs text-muted">{Math.abs(change) < 0.005 ? "No change from last month" : `${currency(Math.abs(change))} ${change > 0 ? "more" : "less"} than last month`}</p>}
+            <p className="mt-2 text-xs text-muted">Annual bills are divided by 12.</p>
+          </WorkspaceSection>
+          <WorkspaceSection title="By category">
+            {spend.length === 0 ? <p className="text-sm text-muted">No category totals yet.</p> : (
+              <SpendRows items={spend.map((category) => ({ id: category.label, label: category.label, amount: category.amount }))} />
+            )}
+          </WorkspaceSection>
+          <WorkspaceSection title="By product">
+            {productTotals.length === 0 ? <p className="text-sm text-muted">No product totals yet.</p> : (
+              <SpendRows items={productTotals.map(([id, amount]) => ({ id, label: id ? productsById.get(id) ?? "Unlisted product" : "Studio-wide", amount }))} />
+            )}
+          </WorkspaceSection>
+        </aside>
+      </div>
+      {modal.mode !== "closed" && (
+        <ExpenseForm key={modal.mode === "edit" ? modal.expense.id : modal.mode}
+          initial={modal.mode === "edit" ? modal.expense : undefined}
+          products={products} pending={pending} error={error} onSubmit={submit} onClose={() => openModal({ mode: "closed" })}
+        />
+      )}
+    </>
+  );
 }
 
-function SnapshotStat({ icon, label, value, className }: { icon: React.ReactNode; label: string; value: string; className?: string }) {
-  return <div className={cn("rounded-xl border border-line bg-surface-2 p-3", className)}><div className="flex items-center gap-2 text-xs text-muted">{icon}{label}</div><div className="mt-2 text-lg font-semibold text-fg">{value}</div></div>;
+function SpendRows({ items }: { items: { id: string; label: string; amount: number }[] }) {
+  return (
+    <dl className="divide-y divide-line">
+      {items.map((item) => (
+        <div key={item.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+          <dt className="text-muted">{item.label}</dt><dd className="font-medium tabular-nums">{currency(item.amount)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
-function ExpenseForm({ open, initial, products, pending, error, onSubmit, onClose }: { open: boolean; initial?: Expense; products: Product[]; pending: boolean; error: string | null; onSubmit: (input: ExpenseInput) => void; onClose: () => void }) {
-  const [service, setService] = useState(initial?.service ?? ""); const [category, setCategory] = useState(initial?.category ?? ""); const [amount, setAmount] = useState(initial ? String(initial.amount) : ""); const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>(initial?.billingPeriod ?? "monthly"); const [productId, setProductId] = useState(initial?.productId ?? "");
-  if (!open) return null;
-  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><Card className="my-4 w-full max-w-lg p-6"><div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-semibold text-fg">{initial ? "Edit expense" : "Add expense"}</h2><Button aria-label="Close" variant="ghost" onClick={onClose}><X className="h-4 w-4" /></Button></div><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); onSubmit({ service, category, amount: Number(amount), billingPeriod, productId: productId || undefined }); }}><Field label="Service"><Input autoFocus value={service} onChange={(event) => setService(event.target.value)} placeholder="e.g. Resend, ChatGPT, Namecheap" /></Field><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><Field label="Category"><Input required list="expense-category-suggestions" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="e.g. Email" /><datalist id="expense-category-suggestions">{suggestedSpendCategories.map((item) => <option key={item} value={item} />)}</datalist></Field><Field label="Amount (USD)"><Input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" /></Field><Field label="Billed"><Select value={billingPeriod} onChange={(event) => setBillingPeriod(event.target.value as BillingPeriod)}>{billingPeriods.map((period) => <option key={period} value={period}>{period === "monthly" ? "Monthly" : "Yearly"}</option>)}</Select></Field></div><Field label="Product (optional)"><Select value={productId} onChange={(event) => setProductId(event.target.value)}><option value="">Studio-wide / shared</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</Select></Field><p className="text-xs leading-5 text-muted">Choose a suggestion or enter any category. Yearly expenses are included in your monthly total as one-twelfth of their billed amount.</p>{error && <p className="text-sm text-danger">{error}</p>}<div className="flex justify-end gap-2 border-t border-line pt-4"><Button type="button" variant="subtle" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={pending}>{pending ? "Saving…" : initial ? "Save changes" : "Add expense"}</Button></div></form></Card></div>;
+function SpendTrend({ points }: { points: SpendTrendPoint[] }) {
+  const max = Math.max(...points.map((point) => point.amount), 1);
+
+  return (
+    <ul className="divide-y divide-line">
+      {points.map((point, index) => (
+        <li key={point.month} className="grid grid-cols-[minmax(3rem,auto)_minmax(0,1fr)_minmax(4.5rem,auto)] items-center gap-3 py-2 text-xs">
+          <span className="text-muted">{point.month}</span>
+          <span aria-hidden="true" className="h-2 bg-surface-2">
+            <span className={cn("block h-full", index === points.length - 1 ? "bg-accent" : "bg-info/60")} style={{ width: `${(point.amount / max) * 100}%` }} />
+          </span>
+          <span className="text-right tabular-nums">{currency(point.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ExpenseForm({ initial, products, pending, error, onSubmit, onClose }: {
+  initial?: Expense;
+  products: Product[];
+  pending: boolean;
+  error: string | null;
+  onSubmit: (input: ExpenseInput) => void;
+  onClose: () => void;
+}) {
+  const [service, setService] = useState(initial?.service ?? "");
+  const [category, setCategory] = useState(initial?.category ?? "");
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>(initial?.billingPeriod ?? "monthly");
+  const [productId, setProductId] = useState(initial?.productId ?? "");
+
+  return (
+    <EditorDialog title={initial ? "Edit expense" : "Add expense"} onClose={onClose}>
+      <form className="space-y-4" onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit({ service, category, amount: Number(amount), billingPeriod, productId: productId || undefined });
+      }}>
+        <Field label="Service"><Input required autoFocus value={service} onChange={(event) => setService(event.target.value)} /></Field>
+        <Field label="Category">
+          <Input required list="expense-category-suggestions" value={category} onChange={(event) => setCategory(event.target.value)} />
+          <datalist id="expense-category-suggestions">{suggestedSpendCategories.map((item) => <option key={item} value={item} />)}</datalist>
+        </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Amount (USD)"><Input required type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
+          <Field label="Billed">
+            <Select value={billingPeriod} onChange={(event) => setBillingPeriod(event.target.value as BillingPeriod)}>
+              <option value="monthly">Monthly</option><option value="yearly">Yearly</option>
+            </Select>
+          </Field>
+        </div>
+        <Field label="Product (optional)">
+          <Select value={productId} onChange={(event) => setProductId(event.target.value)}>
+            <option value="">Studio-wide</option>
+            {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          </Select>
+        </Field>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <Button type="button" variant="subtle" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={pending}>{pending ? "Saving…" : initial ? "Save changes" : "Add expense"}</Button>
+        </div>
+      </form>
+    </EditorDialog>
+  );
 }

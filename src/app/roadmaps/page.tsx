@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { getProducts, getRoadmap, getProjects } from "@/lib/data";
 import { RoadmapsView } from "@/components/roadmaps/roadmaps-view";
+
+export const metadata: Metadata = { title: "Roadmap" };
 
 // Mutable planning board — render per request so writes are reflected immediately.
 export const dynamic = "force-dynamic";

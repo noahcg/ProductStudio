@@ -245,88 +245,6 @@ html.light:not(.atmosphere-off) .atmosphere {
   display: block;
 }
 
-/* The roadmap is a working surface, not a backdrop for the studio imagery.
-   Keep the photo out of this route so planning content has a stable, readable
-   field at every time of day and in either theme. */
-body:has(.roadmap-workspace) .atmosphere {
-  display: none;
-}
-
-.roadmap-workspace {
-  min-height: calc(100vh - 116px);
-  padding-top: 0.5rem;
-}
-
-.roadmap-workspace .page-heading-title {
-  font-size: clamp(2rem, 3vw, 2.5rem);
-}
-
-.roadmap-workspace .page-heading-subtitle {
-  max-width: 48rem;
-  font-size: 1rem;
-  line-height: 1.55;
-}
-
-.roadmap-toolbar {
-  width: min(100%, 22rem);
-}
-
-.roadmap-select {
-  min-height: 3rem;
-  background-color: var(--surface-2);
-}
-
-.roadmap-board {
-  align-items: start;
-}
-
-.roadmap-lane {
-  min-height: 22rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: var(--bg-elevated);
-}
-
-.roadmap-column-heading {
-  min-height: 2rem;
-}
-
-.roadmap-count {
-  display: grid;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--surface-2);
-}
-
-.roadmap-column-empty {
-  min-height: 7rem;
-  display: grid;
-  place-items: center;
-  background: var(--surface);
-}
-
-.roadmap-add {
-  background: transparent;
-}
-
-.roadmap-empty {
-  min-height: 18rem;
-  background: var(--bg-elevated);
-}
-
-html.light .roadmap-workspace {
-  background: transparent;
-}
-
-html.light .roadmap-lane,
-html.light .roadmap-empty {
-  background: var(--bg-elevated);
-  backdrop-filter: none;
-}
-
 /* Light theme gets a brief, full-width top scrim. It gives page headings a
    dependable field without turning the title itself into a separate panel;
    the fade finishes before the main working surface begins. */
@@ -356,140 +274,14 @@ html.light:not(.atmosphere-off) .heading-backdrop::before {
   content: none;
 }
 
-html.light .page-heading-title {
+html.light:not(.atmosphere-off) .page-heading-title {
   color: #f7fbff;
   text-shadow: 0 1px 2px rgba(7, 20, 38, 0.24);
 }
 
-html.light .page-heading-subtitle {
+html.light:not(.atmosphere-off) .page-heading-subtitle {
   color: #dce8f5;
   text-shadow: 0 1px 2px rgba(7, 20, 38, 0.2);
-}
-
-html.light .greeting-title {
-  color: #172027;
-  text-shadow: none;
-}
-
-html.light .greeting-subtitle {
-  color: #293844;
-  text-shadow: none;
-}
-
-/* Dark mode keeps a soft shadow without outlining the letterforms. */
-.greeting-title {
-  text-shadow:
-    0 3px 14px rgba(0, 0, 0, 0.48),
-    0 0 22px rgba(0, 0, 0, 0.38);
-}
-
-.greeting-subtitle {
-  text-shadow: 0 2px 9px rgba(0, 0, 0, 0.48);
-}
-
-/* Studio home: a tinted liquid-glass material reserved for the focus command
-   center. The page atmosphere stays independent from this treatment. */
-.focus-hero {
-  --glass-x: 28%;
-  --glass-y: 16%;
-  isolation: isolate;
-  border-color: color-mix(in srgb, var(--line-strong) 46%, rgba(235, 243, 255, 0.56));
-  background:
-    linear-gradient(128deg, color-mix(in srgb, var(--surface) 34%, transparent), color-mix(in srgb, var(--accent) 11%, transparent) 48%, color-mix(in srgb, var(--info) 14%, transparent));
-  backdrop-filter: blur(30px) saturate(1.45) brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 1px 0 0 rgba(255, 255, 255, 0.1),
-    inset 0 -1px 0 rgba(8, 13, 37, 0.22),
-    0 26px 62px -40px rgba(6, 12, 39, 0.9);
-}
-
-.focus-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.95;
-  background:
-    radial-gradient(26rem 18rem at var(--glass-x) var(--glass-y), rgba(255, 255, 255, 0.29), rgba(223, 232, 255, 0.1) 26%, transparent 66%),
-    radial-gradient(38rem 20rem at calc(var(--glass-x) + 28%) calc(var(--glass-y) - 12%), rgba(132, 105, 255, 0.27), transparent 68%),
-    radial-gradient(28rem 18rem at calc(var(--glass-x) - 20%) calc(var(--glass-y) + 30%), rgba(75, 182, 255, 0.2), transparent 70%),
-    linear-gradient(112deg, rgba(255, 255, 255, 0.2), transparent 23%, rgba(255, 255, 255, 0.045) 47%, transparent 70%);
-  mix-blend-mode: screen;
-  filter: saturate(1.25);
-  transition: background 160ms ease-out;
-}
-
-.focus-hero::after {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  z-index: 0;
-  pointer-events: none;
-  border-radius: calc(var(--radius-card) - 1px);
-  background:
-    linear-gradient(125deg, rgba(255, 255, 255, 0.42), transparent 17%, transparent 76%, rgba(183, 203, 255, 0.16)),
-    radial-gradient(80% 20% at var(--glass-x) 0%, rgba(255, 255, 255, 0.24), transparent 70%);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  padding: 1px;
-  opacity: 0.82;
-}
-
-.focus-hero > .relative {
-  z-index: 1;
-}
-
-.focus-hero-glow {
-  position: absolute;
-  width: 34rem;
-  height: 34rem;
-  right: -15rem;
-  top: -22rem;
-  pointer-events: none;
-  border-radius: 999px;
-  z-index: 0;
-  opacity: 0.72;
-  background: radial-gradient(circle, rgba(186, 150, 255, 0.36), transparent 68%);
-  filter: blur(18px);
-}
-
-html.light .focus-hero {
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  border-color: var(--line);
-  backdrop-filter: none;
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.6) inset,
-    0 18px 40px -24px rgba(31, 49, 74, 0.2);
-}
-
-html.light .focus-hero::before,
-html.light .focus-hero::after,
-html.light .focus-hero-glow {
-  display: none;
-}
-
-/* Dark mode keeps the focus panel in the same quiet material family as every
-   other region. Liquid Glass is intentionally a light-mode-only treatment. */
-html.dark .focus-hero {
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  backdrop-filter: blur(4px);
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.03) inset,
-    0 18px 40px -24px rgba(0, 0, 0, 0.6);
-}
-
-html.dark .focus-hero::before,
-html.dark .focus-hero::after,
-html.dark .focus-hero-glow {
-  display: none;
-}
-
-.focus-hero .greeting-title,
-.focus-hero .greeting-subtitle {
-  text-shadow: none;
 }
 
 /* Mobile: drop the (expensive) heavy header blur; the image stays visible. */
@@ -518,3 +310,77 @@ html.dark .focus-hero-glow {
   border: 2px solid var(--bg);
 }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* Working surfaces share the Products page materials. */
+.app-workspace {
+  --workspace-fill: var(--bg-elevated);
+  --workspace-rail: var(--surface);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--workspace-fill);
+  overflow-wrap: anywhere;
+}
+
+html:is(.light, .dark):not(.atmosphere-off) .app-workspace {
+  --workspace-fill: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  --workspace-rail: color-mix(in srgb, var(--surface) 30%, transparent);
+}
+
+html.dark:not(.atmosphere-off) .app-workspace {
+  --workspace-fill: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
+}
+
+.workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace-main, .workspace-aside {
+  min-width: 0;
+}
+
+.workspace-aside {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 9px 9px;
+  background: var(--workspace-rail);
+}
+
+.workspace-section {
+  padding: clamp(1rem, 2.1vw, 1.75rem);
+}
+
+.workspace-section + .workspace-section {
+  border-top: 1px solid var(--line);
+}
+
+.workspace-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem clamp(1rem, 2.1vw, 1.75rem);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-workspace :is(a, button, input, select, textarea, summary):focus-visible,
+.app-dialog :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-dialog::backdrop {
+  background: rgb(4 9 18 / 65%);
+}
+
+@media (min-width: 980px) {
+  .workspace-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 28%);
+  }
+
+  .workspace-aside {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0 9px 9px 0;
+  }
+}

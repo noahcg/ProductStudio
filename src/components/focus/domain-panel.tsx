@@ -50,7 +50,7 @@ export function DomainPanel({ domains, projectId }: { domains: Domain[]; project
           {domains.map((d) => {
             const ssl = sslMeta[d.sslStatus ?? "unknown"];
             return (
-              <li key={d.id} className="rounded-xl border border-line bg-surface-2/40 p-3.5">
+              <li key={d.id} className="border-t border-line py-3">
                 <div className="flex items-center gap-2">
                   <a href={`https://${d.name}`} target="_blank" rel="noreferrer" className="truncate text-sm font-semibold text-info hover:underline">{d.name} ↗</a>
                   <span className="ml-auto text-[11px] text-faint">{d.registrar ?? "Unknown registrar"}</span>

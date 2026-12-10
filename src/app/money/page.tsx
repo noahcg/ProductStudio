@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { getSpend, getExpenses, getSpendTrend, getProducts } from "@/lib/data";
 import { MoneyView } from "@/components/money/money-view";
+
+export const metadata: Metadata = { title: "Money" };
 
 // Expenses are user-entered desktop data; never bake a build-time snapshot into the app.
 export const dynamic = "force-dynamic";

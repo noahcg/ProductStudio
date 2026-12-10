@@ -1,50 +1,38 @@
-import { Check, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { getActivity, getProjectMap } from "@/lib/data";
-import { Card, CardHeader, LinkButton } from "@/components/ui";
+import type { Activity, Project } from "@/lib/domain";
+import { LinkButton, WorkspaceSection } from "@/components/ui";
 import { activityIcons } from "@/components/icons";
 import { relativeTime } from "@/lib/utils";
 
 export async function RecentActivity() {
   const [activity, projectMap] = await Promise.all([getActivity(), getProjectMap()]);
+  return (
+    <WorkspaceSection title="Recent activity" action={<LinkButton href="/signals#activity">View activity <ArrowRight size={14} /></LinkButton>}>
+      <ActivityRows activity={activity.slice(0, 6)} projectMap={projectMap} />
+    </WorkspaceSection>
+  );
+}
+
+export function ActivityRows({ activity, projectMap }: { activity: Activity[]; projectMap: Map<string, Project> }) {
+  if (activity.length === 0) return <p className="text-sm text-muted">No activity logged yet.</p>;
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader
-        title="Recent Activity"
-        action={
-          <LinkButton href="/signals" className="flex items-center gap-1 text-sm">
-            View all <ArrowRight className="h-3.5 w-3.5" />
-          </LinkButton>
-        }
-      />
-      {activity.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-muted">No activity logged yet.</p>
-      ) : (
-        <ul className="px-5 py-3">
-          {activity.slice(0, 6).map((item) => {
-          const Icon = activityIcons[item.kind];
-          const project = item.projectId ? projectMap.get(item.projectId) : undefined;
-          return (
-            <li key={item.id} className="flex gap-3 py-2.5">
-              <div className="flex flex-col items-center">
-                <div className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-muted">
-                  <Icon className="h-4 w-4" />
-                </div>
-              </div>
-              <div className="min-w-0 flex-1 border-l border-line pl-3">
-                <div className="flex items-center gap-1.5 text-sm font-medium text-fg">
-                  {item.title}
-                  {item.ok && <Check className="h-3.5 w-3.5 text-success" strokeWidth={3} />}
-                </div>
-                <div className="text-xs text-muted">
-                  {project ? project.name : "System"} · {relativeTime(item.whenIso)}
-                </div>
-              </div>
-            </li>
-          );
-          })}
-        </ul>
-      )}
-    </Card>
+    <ul className="divide-y divide-line">
+      {activity.map((item) => {
+        const Icon = activityIcons[item.kind];
+        const project = item.projectId ? projectMap.get(item.projectId) : undefined;
+        return (
+          <li key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted" />
+            <div>
+              <p className="text-sm font-medium">{item.title}</p>
+              <p className="mt-0.5 text-xs text-muted">{project?.name ?? "System"}</p>
+            </div>
+            <time dateTime={item.whenIso} className="col-start-2 text-xs text-muted sm:col-start-3 sm:pt-0.5">{relativeTime(item.whenIso)}</time>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

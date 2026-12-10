@@ -95,7 +95,7 @@ export function ServiceGuide({ product, projects }: ServiceGuideProps) {
         {services.map(({ name, summary, task, href, action, Icon }) => (
           <li key={name} className="px-5 py-4">
             <div className="flex gap-3">
-              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-accent ring-1 ring-inset ring-line">
+              <span className="mt-0.5 shrink-0 text-muted">
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">

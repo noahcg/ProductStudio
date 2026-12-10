@@ -70,7 +70,6 @@ export function AttentionInbox({ inbox }: { inbox: Inbox }) {
     <div ref={ref} className="relative">
       <button
         aria-label={`Attention Inbox${count > 0 ? `, ${count} item${count === 1 ? "" : "s"}` : ", no items"}`}
-        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="relative grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-fg"
@@ -85,15 +84,12 @@ export function AttentionInbox({ inbox }: { inbox: Inbox }) {
 
       {open && (
         <div
-          role="menu"
-          aria-label="Attention Inbox"
-          className="absolute right-0 top-full z-50 mt-2 w-[22rem] overflow-hidden rounded-xl border border-line bg-bg-elevated shadow-[0_10px_30px_-18px_rgba(0,0,0,0.5)]"
+          className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-line bg-bg-elevated shadow-[0_10px_30px_-18px_rgba(0,0,0,0.5)]"
         >
           <div className="border-b border-line px-4 py-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold text-fg">Attention Inbox</div>
-                <div className="text-xs text-muted">Signals that may need review</div>
               </div>
               {(visibleItems.length > 0 || reviewVisible) && (
                 <button
@@ -110,8 +106,7 @@ export function AttentionInbox({ inbox }: { inbox: Inbox }) {
           <div className="max-h-[60vh] overflow-y-auto">
             {visibleItems.length === 0 ? (
               <div className="px-4 py-10 text-center">
-                <div className="text-sm font-medium text-fg">All calm.</div>
-                <p className="mt-1 text-xs text-muted">No visible attention items right now.</p>
+                <p className="text-sm text-muted">No open signals.</p>
               </div>
             ) : (
               GROUPS.map(({ severity, label }) => {
@@ -121,7 +116,7 @@ export function AttentionInbox({ inbox }: { inbox: Inbox }) {
                   <div key={severity} className="px-2 py-2">
                     <div className="flex items-center gap-2 px-2 py-1">
                       <span className={cn("h-2 w-2 rounded-full", severityMeta[severity].dot)} />
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</span>
+                      <span className="text-xs font-semibold text-muted">{label}</span>
                       <span className="text-[11px] text-faint">· {items.length}</span>
                     </div>
                     <ul>
@@ -146,9 +141,7 @@ export function AttentionInbox({ inbox }: { inbox: Inbox }) {
                 <Compass className="h-4 w-4 shrink-0 text-accent" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-fg">Weekly review ready</span>
-                  <span className="block truncate text-xs text-muted">
-                    {inbox.reviewRecommendation ? `Recommended focus: ${inbox.reviewRecommendation}` : "Your portfolio at a glance"}
-                  </span>
+
                 </span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-faint" />
               </Link>

@@ -5,8 +5,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
@@ -14,14 +12,12 @@ import type {
   RoadmapItem,
   RoadmapInput,
   RoadmapColumn,
-  RoadmapPriority,
   RoadmapStatus,
   Product,
   Project,
 } from "@/lib/domain";
 import { cn } from "@/lib/utils";
-import { Card, Badge, PageHeading, Button, Select } from "@/components/ui";
-import { projectIcons, accentStyles } from "@/components/icons";
+import { PageHeading, Button, Select, LinkButton } from "@/components/ui";
 import { COLUMNS, inColumn, moveItem, reorderItem } from "./roadmap-ops";
 import { RoadmapForm } from "./roadmap-form";
 import {
@@ -32,23 +28,13 @@ import {
   reorderRoadmapAction,
 } from "@/app/roadmaps/actions";
 
-const COLUMN_META: Record<RoadmapColumn, { title: string; hint: string; dot: string }> = {
-  now: { title: "Now", hint: "Shipping this cycle", dot: "bg-success" },
-  next: { title: "Next", hint: "Up after Now", dot: "bg-info" },
-  later: { title: "Later", hint: "Parked / future", dot: "bg-faint" },
-};
+const columnTitles: Record<RoadmapColumn, string> = { now: "Now", next: "Next", later: "Later" };
 const effortLabel: Record<string, string> = { S: "Small", M: "Medium", L: "Large" };
 const statusLabel: Record<RoadmapStatus, string> = {
   planned: "Planned",
   in_progress: "In progress",
   done: "Done",
 };
-const priorityChip: Record<RoadmapPriority, string> = {
-  High: "bg-warning/15 text-warning",
-  Medium: "bg-surface-2 text-muted",
-  Low: "bg-surface-2 text-faint",
-};
-
 type OptimisticAction =
   | { type: "add"; item: RoadmapItem }
   | { type: "update"; item: RoadmapItem }
@@ -121,6 +107,7 @@ export function RoadmapsView({
 
   function remove(item: RoadmapItem) {
     if (!confirm(`Delete “${item.title}”?`)) return;
+    setError(null);
     startTransition(async () => {
       applyOptimistic({ type: "remove", id: item.id });
       const res = await deleteRoadmapAction(item.id);
@@ -129,6 +116,7 @@ export function RoadmapsView({
   }
 
   function move(item: RoadmapItem, column: RoadmapColumn) {
+    setError(null);
     startTransition(async () => {
       applyOptimistic({ type: "set", items: moveItem(optimistic, item.id, column).items });
       const res = await moveRoadmapAction(item.id, column);
@@ -137,6 +125,7 @@ export function RoadmapsView({
   }
 
   function reorder(item: RoadmapItem, direction: "up" | "down") {
+    setError(null);
     startTransition(async () => {
       applyOptimistic({ type: "set", items: reorderItem(optimistic, item.id, direction).items });
       const res = await reorderRoadmapAction(item.id, direction);
@@ -144,99 +133,67 @@ export function RoadmapsView({
     });
   }
 
-  const boardEmpty = filtered.length === 0;
-  const productName = products.find((product) => product.id === productId)?.name;
+  function addInitiative(column: RoadmapColumn) {
+    setError(null);
+    setModal({ mode: "new", column });
+  }
 
   return (
-    <section className="roadmap-workspace">
-      <PageHeading
-        title="Product roadmap"
-        subtitle="Set the direction for a product, then link initiatives to delivery projects when work begins."
-        right={
-          <Button variant="primary" onClick={() => setModal({ mode: "new", column: "now" })}>
-            <Plus className="h-4 w-4" /> New initiative
-          </Button>
-        }
-      />
+    <>
+      <PageHeading title="Roadmap" subtitle="Plan what ships now, next, and later for each product." />
 
-      <div className="roadmap-toolbar mb-8">
-        <label className="block w-full sm:w-72">
-          <span className="mb-2 block text-sm font-medium text-muted">Viewing roadmap for</span>
-          <Select
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-            className="roadmap-select text-base font-medium"
-          >
-            {products.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
-
-      {boardEmpty ? (
-        <Card className="roadmap-empty flex flex-col items-center justify-center gap-4 p-12 text-center">
-          <p className="text-base text-muted">
-            {items.length === 0
-              ? "No initiatives yet. Set the first direction for this product."
-              : `No initiatives for ${productName} yet.`}
-          </p>
-          <Button variant="primary" onClick={() => setModal({ mode: "new", column: "now" })}>
-            <Plus className="h-4 w-4" /> New initiative
-          </Button>
-        </Card>
-      ) : (
-        <div className="roadmap-board grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {COLUMNS.map((col, colIdx) => {
-            const colItems = inColumn(filtered, col);
-            const meta = COLUMN_META[col];
-            return (
-              <div key={col} className="roadmap-lane flex flex-col">
-                <div className="roadmap-column-heading mb-3 flex items-center gap-2">
-                  <span className={cn("h-2.5 w-2.5 rounded-full", meta.dot)} />
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-fg">{meta.title}</h2>
-                  <span className="text-sm text-muted">{meta.hint}</span>
-                  <span className="roadmap-count ml-auto text-sm font-semibold text-muted">{colItems.length}</span>
-                </div>
-
-                <div className="flex flex-col gap-3">
-                  {colItems.map((item, i) => (
-                    <RoadmapCard
-                      key={item.id}
-                      item={item}
-                      project={projectMeta(item.projectId)}
-                      canLeft={colIdx > 0}
-                      canRight={colIdx < COLUMNS.length - 1}
-                      canUp={i > 0}
-                      canDown={i < colItems.length - 1}
-                      onEdit={() => setModal({ mode: "edit", item })}
-                      onDelete={() => remove(item)}
-                      onMove={(c) => move(item, c)}
-                      onReorder={(d) => reorder(item, d)}
-                      colIdx={colIdx}
-                    />
-                  ))}
-                  {colItems.length === 0 && (
-                    <div className="roadmap-column-empty rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
-                      No initiatives in this lane
+      <div className="app-workspace">
+        {products.length === 0 ? (
+          <div className="workspace-section flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">Create a product to start its roadmap.</p>
+            <LinkButton href="/projects" variant="primary">Open Products</LinkButton>
+          </div>
+        ) : (
+          <>
+            <div className="workspace-toolbar justify-between">
+              <label className="flex min-w-0 flex-wrap items-center gap-3 text-sm font-medium">
+                Product
+                <Select value={productId} onChange={(event) => { setProductId(event.target.value); setError(null); }} className="w-auto max-w-full bg-bg-elevated">
+                  {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+                </Select>
+              </label>
+              <Button variant="primary" onClick={() => addInitiative("now")}><Plus size={16} /> New initiative</Button>
+            </div>
+            {error && modal.mode === "closed" && <p role="alert" className="border-b border-line px-5 py-3 text-sm text-danger">{error}</p>}
+            <div className="grid grid-cols-1 divide-y divide-line lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+              {COLUMNS.map((column) => {
+                const initiatives = inColumn(filtered, column);
+                return (
+                  <section key={column} className="min-w-0 px-3 py-4 sm:px-4 lg:min-h-96">
+                    <div className="mb-2 flex items-center justify-between gap-2 px-2">
+                      <h2 className="text-base font-semibold">{columnTitles[column]} <span className="ml-1 text-xs font-normal tabular-nums text-muted">{initiatives.length}</span></h2>
+                      <Button variant="ghost" aria-label={`Add initiative to ${columnTitles[column]}`} title="Add initiative" onClick={() => addInitiative(column)}><Plus size={16} /></Button>
                     </div>
-                  )}
-                  <button
-                    onClick={() => setModal({ mode: "new", column: col })}
-                    className="roadmap-add flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-sm font-medium text-muted transition-colors hover:border-accent/60 hover:text-fg"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add initiative
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+                    {initiatives.length === 0 ? <p className="border-t border-line px-2 py-4 text-sm text-muted">No initiatives</p> : (
+                      <ul className="divide-y divide-line border-t border-line">
+                        {initiatives.map((item, index) => (
+                          <RoadmapRow
+                            key={item.id}
+                            item={item}
+                            project={projectMeta(item.projectId)}
+                            canUp={index > 0}
+                            canDown={index < initiatives.length - 1}
+                            pending={pending}
+                            onEdit={() => { setError(null); setModal({ mode: "edit", item }); }}
+                            onDelete={() => remove(item)}
+                            onMove={(target) => move(item, target)}
+                            onReorder={(direction) => reorder(item, direction)}
+                          />
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
 
       <RoadmapForm
         key={modal.mode === "edit" ? modal.item.id : `${modal.mode}-${productId}-${modal.mode === "new" ? modal.column : ""}`}
@@ -251,111 +208,73 @@ export function RoadmapsView({
         onSubmit={submit}
         onClose={close}
       />
-    </section>
+    </>
   );
 }
 
-function RoadmapCard({
+const targetDateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function RoadmapRow({
   item,
   project,
-  canLeft,
-  canRight,
   canUp,
   canDown,
-  colIdx,
+  pending,
   onEdit,
   onDelete,
   onMove,
   onReorder,
 }: {
   item: RoadmapItem;
-  project?: Pick<Project, "id" | "name" | "icon" | "accent">;
-  canLeft: boolean;
-  canRight: boolean;
+  project?: Project;
   canUp: boolean;
   canDown: boolean;
-  colIdx: number;
+  pending: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onMove: (column: RoadmapColumn) => void;
   onReorder: (direction: "up" | "down") => void;
 }) {
-  const Icon = project ? projectIcons[project.icon] : null;
-  const accent = project ? accentStyles[project.accent] : null;
-
-  const ctrl =
-    "grid h-6 w-6 place-items-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-faint";
+  const date = item.targetDate ? new Date(item.targetDate) : null;
+  const control = "h-8 w-8 p-0 hover:bg-surface-2";
 
   return (
-    <Card className="group p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          {Icon && accent && (
-            <span className={cn("grid h-7 w-7 place-items-center rounded-lg ring-1", `bg-surface-2 ${accent.ring}`)}>
-              <Icon className="h-3.5 w-3.5 text-fg" />
-            </span>
-          )}
-          <span className="text-xs text-muted">{project ? `Delivery: ${project.name}` : "Not linked to delivery"}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          {item.tag === "milestone" && <Badge tone="violet">Milestone</Badge>}
-          <button aria-label="Edit" onClick={onEdit} className={cn(ctrl, "opacity-0 group-hover:opacity-100")}>
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            aria-label="Delete"
-            onClick={onDelete}
-            className={cn(ctrl, "opacity-0 hover:text-danger group-hover:opacity-100")}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+    <li className="px-2 py-3">
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="py-1 text-sm font-semibold text-fg">{item.title}</h3>
+        <div className="flex shrink-0">
+          <Button variant="ghost" className={control} aria-label={`Edit ${item.title}`} title="Edit initiative" disabled={pending} onClick={onEdit}><Pencil size={14} /></Button>
+          <Button variant="ghost" className={cn(control, "hover:text-danger")} aria-label={`Delete ${item.title}`} title="Delete initiative" disabled={pending} onClick={onDelete}><Trash2 size={14} /></Button>
         </div>
       </div>
-
-      <h3 className="mt-3 text-[15px] font-semibold text-fg">{item.title}</h3>
-      {item.description && <p className="mt-1 text-xs text-muted">{item.description}</p>}
-
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-        <span className={cn("rounded-md px-2 py-0.5 font-medium", priorityChip[item.priority])}>
-          {item.priority}
-        </span>
-        <span className="rounded-md bg-surface-2 px-2 py-0.5 font-medium text-muted">
-          {effortLabel[item.effort]}
-        </span>
-        <span className="text-faint">{statusLabel[item.status]}</span>
-        {item.targetDate && (
-          <span className="text-faint">
-            · {new Date(item.targetDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-          </span>
-        )}
+      {item.description && <p className="whitespace-pre-wrap text-sm text-muted">{item.description}</p>}
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+        <span className={item.status === "done" ? "text-success" : undefined}>{statusLabel[item.status]}</span>
+        <span className={item.priority === "High" ? "text-warning" : undefined}>{item.priority} priority</span>
+        <span>{effortLabel[item.effort]} effort</span>
+        {item.tag === "milestone" && <span>Milestone</span>}
+        {date && item.targetDate && Number.isFinite(date.getTime()) && <time dateTime={item.targetDate}>{targetDateFormat.format(date)}</time>}
       </div>
-
-      {/* Move / reorder controls */}
-      <div className="mt-3 flex items-center gap-1 border-t border-line pt-2 opacity-0 transition-opacity group-hover:opacity-100">
-        <button
-          aria-label="Move left"
-          disabled={!canLeft}
-          onClick={() => onMove(COLUMNS[colIdx - 1])}
-          className={ctrl}
+      {project && <LinkButton href={`/projects?project=${encodeURIComponent(project.id)}`} className="mt-2 text-xs">Delivery: {project.name}</LinkButton>}
+      <div className="mt-3 flex flex-wrap items-center gap-1">
+        <Select
+          aria-label={`Move ${item.title} to column`}
+          disabled={pending}
+          value=""
+          className="w-auto py-1 text-xs"
+          onChange={(event) => onMove(event.target.value as RoadmapColumn)}
         >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          aria-label="Move right"
-          disabled={!canRight}
-          onClick={() => onMove(COLUMNS[colIdx + 1])}
-          className={ctrl}
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-        <span className="mx-1 h-4 w-px bg-line" />
-        <button aria-label="Move up" disabled={!canUp} onClick={() => onReorder("up")} className={ctrl}>
-          <ChevronUp className="h-4 w-4" />
-        </button>
-        <button aria-label="Move down" disabled={!canDown} onClick={() => onReorder("down")} className={ctrl}>
-          <ChevronDown className="h-4 w-4" />
-        </button>
+          <option value="" disabled>Move to…</option>
+          {COLUMNS.filter((column) => column !== item.column).map((column) => <option key={column} value={column}>{columnTitles[column]}</option>)}
+        </Select>
+        {canUp && <Button variant="ghost" className={control} disabled={pending} aria-label={`Move ${item.title} up`} title="Move up" onClick={() => onReorder("up")}><ChevronUp size={16} /></Button>}
+        {canDown && <Button variant="ghost" className={control} disabled={pending} aria-label={`Move ${item.title} down`} title="Move down" onClick={() => onReorder("down")}><ChevronDown size={16} /></Button>}
       </div>
-    </Card>
+    </li>
   );
 }

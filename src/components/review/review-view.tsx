@@ -1,362 +1,152 @@
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ArrowDownRight,
-  Minus,
-  TrendingUp,
-  TrendingDown,
-  CheckCircle2,
-  GitCommitHorizontal,
-  Rocket,
-  Flag,
-  Compass,
-} from "lucide-react";
-import type {
-  WeeklyReview,
-  StoredReview,
-  ProjectReview,
-  ChangeDirection,
-} from "@/lib/review/types";
-import { Card, CardHeader, PageHeading } from "@/components/ui";
+import type { WeeklyReview, StoredReview } from "@/lib/review/types";
+import { LinkButton, PageHeading, Progress, WorkspaceSection } from "@/components/ui";
 import { severityMeta } from "@/components/signals/severity";
-import { cn, relativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
-const dirTone: Record<ChangeDirection, string> = {
-  improved: "text-success",
-  declined: "text-danger",
-  stable: "text-muted",
-};
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-/** Signed delta with arrow + tint. */
-function Delta({ value, suffix = "" }: { value: number; suffix?: string }) {
-  const dir: ChangeDirection = value > 0 ? "improved" : value < 0 ? "declined" : "stable";
-  const Icon = value > 0 ? ArrowUpRight : value < 0 ? ArrowDownRight : Minus;
+function Change({ value, suffix = "" }: { value: number; suffix?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-0.5 font-semibold tabular-nums", dirTone[dir])}>
-      <Icon className="h-3.5 w-3.5" />
-      {value > 0 ? "+" : ""}
-      {value}
-      {suffix}
+    <span className={cn("whitespace-nowrap font-medium tabular-nums", value > 0 ? "text-success" : value < 0 ? "text-danger" : "text-muted")}>
+      {value > 0 ? "+" : ""}{value}{suffix}
     </span>
   );
 }
 
-export function ReviewView({
-  review,
-  history,
-}: {
-  review: WeeklyReview;
-  history: StoredReview[];
-}) {
-  const changedProjects = review.healthChanges.filter((h) => h.direction !== "stable").length;
+export function ReviewView({ review, history }: { review: WeeklyReview; history: StoredReview[] }) {
+  const { recommendation, tasks, activity, roadmap, momentum } = review;
+  const strongest = momentum.strongest;
+  const weakest = momentum.weakest?.projectId !== strongest?.projectId ? momentum.weakest : undefined;
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        title="Weekly Founder Review"
-        subtitle={`${fmtDate(review.periodStartIso)} – ${fmtDate(review.periodEndIso)} · your portfolio at a glance`}
-        right={
-          <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-muted">
-            Generated {relativeTime(review.generatedAtIso)}
-          </span>
-        }
-      />
-
-      {/* Executive summary + recommendation */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="p-6">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-faint">
-            <Compass className="h-4 w-4 text-accent" /> Executive summary
-          </div>
-          <div className="mt-3 space-y-2">
-            {review.executiveSummary.map((line, i) => (
-              <p key={i} className={cn("text-fg", i === 0 ? "text-lg font-semibold tracking-tight" : "text-sm text-muted")}>
-                {line}
-              </p>
-            ))}
-          </div>
-        </Card>
-
-        <Card className="flex flex-col p-6">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-faint">
-            <Flag className="h-4 w-4 text-accent" /> Recommended focus
-          </div>
-          <div className="mt-3 text-2xl font-bold tracking-tight text-fg">
-            {review.recommendation.projectName}
-          </div>
-          <p className="mt-2 border-l-2 border-accent/50 pl-3 text-sm text-muted">
-            {review.recommendation.reason}
-          </p>
-        </Card>
-      </div>
-
-      {/* Headline stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Tasks completed" value={review.tasks.completed} icon={<CheckCircle2 className="h-4 w-4" />} />
-        <Stat label="Projects changed" value={changedProjects} icon={<TrendingUp className="h-4 w-4" />} />
-        <Stat label="New decisions" value={review.decisions.length} icon={<Flag className="h-4 w-4" />} />
-        <Stat
-          label="Need attention"
-          value={review.signals.filter((g) => g.severity === "warning" || g.severity === "critical").reduce((n, g) => n + g.count, 0)}
-          icon={<TrendingDown className="h-4 w-4" />}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* Left column */}
-        <div className="flex flex-col gap-5">
-          {/* Project summaries */}
-          <Card>
-            <CardHeader title="Project summaries" />
-            <div className="grid grid-cols-1 gap-3 p-5 pt-3 sm:grid-cols-2">
-              {review.projects.map((p) => (
-                <ProjectSummaryCard key={p.projectId} p={p} />
-              ))}
+    <>
+      <PageHeading title="Weekly Review" subtitle={`${formatDate(review.periodStartIso)} – ${formatDate(review.periodEndIso)}`} />
+      <div className="app-workspace workspace-layout">
+        <div className="workspace-main">
+          <WorkspaceSection title="Summary">
+            <div className="space-y-2 text-sm leading-relaxed text-muted">
+              {review.executiveSummary.map((line, index) => <p key={index}>{line}</p>)}
             </div>
-          </Card>
-
-          {/* Health changes */}
-          <Card>
-            <CardHeader title="Health changes" />
-            <ul className="divide-y divide-line px-5 py-1">
-              {review.healthChanges.map((h) => (
-                <li key={h.projectId} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="text-fg">{h.projectName}</span>
-                  <span className="flex items-center gap-2 tabular-nums text-muted">
-                    {h.previous} <ArrowRight className="h-3 w-3 text-faint" /> {h.current}
-                    <span className="ml-1">
-                      <Delta value={h.delta} />
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          {/* Milestone summary */}
-          <Card>
-            <CardHeader title="Milestone progress" />
-            <ul className="space-y-3 p-5 pt-3">
-              {review.milestones.map((m) => (
-                <li key={m.projectId}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium text-fg">{m.title}</span>
-                    <span className="flex items-center gap-2 text-xs tabular-nums text-muted">
-                      {m.previous}% <ArrowRight className="h-3 w-3 text-faint" /> {m.current}%
-                      <Delta value={m.delta} suffix="%" />
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line">
-                    <div className="h-full rounded-full bg-success/70" style={{ width: `${m.current}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          {/* Signals summary */}
-          <Card>
-            <CardHeader title="Signals" />
-            {review.signals.length > 0 ? (
-              <div className="space-y-4 p-5 pt-3">
-                {review.signals.map((g) => (
-                  <div key={g.severity}>
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <span className={cn("h-2 w-2 rounded-full", severityMeta[g.severity].dot)} />
-                      <span className="text-xs font-semibold uppercase tracking-wide text-faint">
-                        {severityMeta[g.severity].label}
-                      </span>
-                      <span className="text-xs text-muted">· {g.count}</span>
+          </WorkspaceSection>
+          <WorkspaceSection title="Projects">
+            {review.projects.length === 0 ? <p className="text-sm text-muted">No projects to review.</p> : (
+              <ul className="divide-y divide-line">
+                {review.projects.map((project) => (
+                  <li key={project.projectId} className="py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <LinkButton href={`/projects?project=${encodeURIComponent(project.projectId)}`} className="font-semibold">{project.projectName}</LinkButton>
+                      <span className="text-xs text-muted">{project.status}</span>
                     </div>
-                    <ul className="space-y-1 pl-4">
-                      {g.items.map((it, i) => (
-                        <li key={i} className="text-sm text-muted">
-                          {it.title}
-                          {it.projectName && <span className="text-faint"> · {it.projectName}</span>}
-                        </li>
-                      ))}
-                      {g.count > g.items.length && (
-                        <li className="text-xs text-faint">+{g.count - g.items.length} more</li>
-                      )}
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
+                      <div><dt className="text-muted">Tasks completed</dt><dd className="mt-0.5 font-semibold tabular-nums">{project.tasksCompleted}</dd></div>
+                      <div><dt className="text-muted">Health</dt><dd className="mt-0.5 tabular-nums">{project.healthCurrent}/100 {project.healthDelta !== 0 && <span className="ml-1"><Change value={project.healthDelta} /></span>}</dd></div>
+                      <div><dt className="text-muted">Decisions</dt><dd className="mt-0.5 font-semibold tabular-nums">{project.newDecisions}</dd></div>
+                      <div><dt className="text-muted">Warnings</dt><dd className="mt-0.5 font-semibold tabular-nums">{project.signalCount}</dd></div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </WorkspaceSection>
+          <WorkspaceSection title="Milestones">
+            {review.milestones.length === 0 ? <p className="text-sm text-muted">No milestones to review.</p> : (
+              <ul className="divide-y divide-line">
+                {review.milestones.map((milestone) => (
+                  <li key={milestone.projectId} className="py-3">
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <div><h3 className="text-sm font-medium">{milestone.title}</h3><p className="text-xs text-muted">{milestone.projectName}</p></div>
+                      <span className="text-xs tabular-nums text-muted">{milestone.current}% complete {milestone.delta !== 0 && <span className="ml-1"><Change value={milestone.delta} suffix=" pp" /></span>}</span>
+                    </div>
+                    <Progress color="var(--success)" value={milestone.current} className="h-1 rounded-none" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </WorkspaceSection>
+          <WorkspaceSection title="Decisions" action={<LinkButton href="/decisions">Open decision log</LinkButton>}>
+            {review.decisions.length === 0 ? <p className="text-sm text-muted">No decisions recorded this period.</p> : (
+              <ul className="divide-y divide-line">
+                {review.decisions.map((decision, index) => (
+                  <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2.5">
+                    <div><p className="text-sm font-medium">{decision.title}</p><p className="text-xs text-muted">{decision.projectName}</p></div>
+                    <span className="text-xs text-muted">{decision.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </WorkspaceSection>
+          <WorkspaceSection title="Signals" action={<LinkButton href="/signals">Open signals</LinkButton>}>
+            {review.signals.length === 0 ? <p className="text-sm text-muted">No signals reported this period.</p> : (
+              <div className="divide-y divide-line">
+                {review.signals.map((group) => (
+                  <section key={group.severity} className="py-2.5">
+                    <h3 className="text-sm font-medium">{severityMeta[group.severity].label} <span className="ml-1 text-xs tabular-nums text-muted">{group.count}</span></h3>
+                    <ul className="mt-1 space-y-1 text-xs text-muted">
+                      {group.items.map((item, index) => <li key={index}>{item.title}{item.projectName && ` · ${item.projectName}`}</li>)}
+                      {group.count > group.items.length && <li>{group.count - group.items.length} more</li>}
                     </ul>
-                  </div>
+                  </section>
                 ))}
               </div>
-            ) : (
-              <p className="p-8 text-center text-sm text-muted">No signals this period — all clear.</p>
             )}
-          </Card>
-        </div>
-
-        {/* Right rail */}
-        <div className="flex flex-col gap-5">
-          {/* Momentum */}
-          <Card>
-            <CardHeader title="Momentum" />
-            <div className="space-y-3 p-5 pt-3">
-              {review.momentum.strongest && (
-                <MomentumRow kind="strongest" name={review.momentum.strongest.projectName} reason={review.momentum.strongest.reason} />
-              )}
-              {review.momentum.weakest && review.momentum.weakest.projectId !== review.momentum.strongest?.projectId && (
-                <MomentumRow kind="weakest" name={review.momentum.weakest.projectName} reason={review.momentum.weakest.reason} />
-              )}
-            </div>
-          </Card>
-
-          {/* Task summary */}
-          <Card>
-            <CardHeader title="Tasks" />
-            <div className="grid grid-cols-2 gap-3 p-5 pt-3">
-              <MiniStat label="Completed" value={review.tasks.completed} />
-              <MiniStat label="Created" value={review.tasks.created} />
-              <MiniStat label="Open" value={review.tasks.open} warn={review.tasks.open > 12} />
-              <MiniStat label="Reopened" value={review.tasks.reopened} />
-            </div>
-          </Card>
-
-          {/* Activity summary */}
-          <Card>
-            <CardHeader title="Activity" />
-            <div className="space-y-2.5 p-5 pt-3 text-sm">
-              <ActivityRow icon={<GitCommitHorizontal className="h-4 w-4" />} label="Commits" value={review.activity.commits} />
-              <ActivityRow icon={<Rocket className="h-4 w-4" />} label="Deployments" value={review.activity.deployments} />
-              <ActivityRow icon={<Flag className="h-4 w-4" />} label="Milestone updates" value={review.activity.milestoneUpdates} />
-            </div>
-          </Card>
-
-          {/* Roadmap summary */}
-          <Card>
-            <CardHeader title="Roadmap" />
-            <div className="space-y-2.5 p-5 pt-3 text-sm">
-              <ActivityRow label="Now" value={review.roadmap.now} />
-              <ActivityRow label="Next" value={review.roadmap.next} />
-              <ActivityRow label="Later" value={review.roadmap.later} />
-              {review.roadmap.movements.length === 0 && (
-                <p className="pt-1 text-xs text-faint">No roadmap moves recorded this period.</p>
-              )}
-            </div>
-          </Card>
-
-          {/* Decisions */}
-          <Card>
-            <CardHeader title="Decisions" />
-            {review.decisions.length > 0 ? (
-              <ul className="space-y-2 p-5 pt-3">
-                {review.decisions.map((d, i) => (
-                  <li key={i} className="rounded-xl border border-line bg-surface-2/40 p-3">
-                    <div className="text-sm font-medium text-fg">{d.title}</div>
-                    <div className="mt-0.5 text-[11px] text-faint">{d.projectName} · {d.status}</div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="p-6 text-center text-sm text-muted">No new decisions this period.</p>
-            )}
-          </Card>
-
-          {/* History */}
+          </WorkspaceSection>
           {history.length > 0 && (
-            <Card>
-              <CardHeader title="Earlier reviews" />
-              <ul className="space-y-2 p-5 pt-3">
-                {history.map((h) => (
-                  <li key={h.id} className="rounded-xl border border-line bg-surface-2/40 p-3">
-                    <div className="text-xs font-medium text-fg">
-                      {fmtDate(h.periodStartIso)} – {fmtDate(h.periodEndIso)}
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-muted">{h.summary}</p>
-                    <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-faint">
-                      <Flag className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
-                      {h.recommendation}
-                    </p>
+            <WorkspaceSection title="Earlier reviews">
+              <ul className="divide-y divide-line">
+                {history.map((item) => (
+                  <li key={item.id} className="py-2.5">
+                    <details>
+                      <summary className="cursor-pointer text-sm font-medium">{formatDate(item.periodStartIso)} – {formatDate(item.periodEndIso)}</summary>
+                      <p className="mt-2 text-sm text-muted">{item.summary}</p>
+                      {item.recommendation && <p className="mt-1 text-xs text-muted">{item.recommendation}</p>}
+                    </details>
                   </li>
                 ))}
               </ul>
-            </Card>
+            </WorkspaceSection>
           )}
         </div>
+        <aside className="workspace-aside" aria-label="Review totals">
+          {recommendation.projectId && (
+            <WorkspaceSection title="Focus for next week">
+              <LinkButton href={`/projects?project=${encodeURIComponent(recommendation.projectId)}`} className="font-semibold">{recommendation.projectName}</LinkButton>
+              <p className="mt-1 text-sm text-muted">{recommendation.reason}</p>
+            </WorkspaceSection>
+          )}
+          <WorkspaceSection title="Tasks">
+            <ReportTotals rows={[["Completed", tasks.completed], ["Created", tasks.created], ["Open", tasks.open], ["Reopened", tasks.reopened]]} />
+          </WorkspaceSection>
+          <WorkspaceSection title="Activity">
+            <ReportTotals rows={[["Commits", activity.commits], ["Deployments", activity.deployments], ["Milestone updates", activity.milestoneUpdates]]} />
+          </WorkspaceSection>
+          <WorkspaceSection title="Roadmap">
+            <ReportTotals rows={[["Now", roadmap.now], ["Next", roadmap.next], ["Later", roadmap.later]]} />
+            {roadmap.movements.length > 0 && <ul className="mt-2 space-y-1 text-xs text-muted">{roadmap.movements.map((movement, index) => <li key={index}>{movement}</li>)}</ul>}
+          </WorkspaceSection>
+          {(strongest || weakest) && (
+            <WorkspaceSection title="Momentum">
+              <dl className="space-y-3">
+                {strongest && <div><dt className="text-xs text-muted">Strongest</dt><dd className="text-sm font-medium">{strongest.projectName}</dd><dd className="mt-1 text-xs text-muted">{strongest.reason}</dd></div>}
+                {weakest && <div><dt className="text-xs text-muted">Weakest</dt><dd className="text-sm font-medium">{weakest.projectName}</dd><dd className="mt-1 text-xs text-muted">{weakest.reason}</dd></div>}
+              </dl>
+            </WorkspaceSection>
+          )}
+        </aside>
       </div>
-    </div>
+    </>
   );
 }
 
-function Stat({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+function ReportTotals({ rows }: { rows: [string, number][] }) {
   return (
-    <Card className="p-4">
-      <div className="flex items-center gap-1.5 text-faint">{icon}</div>
-      <div className="mt-2 text-2xl font-bold tracking-tight text-fg tabular-nums">{value}</div>
-      <div className="text-xs text-muted">{label}</div>
-    </Card>
-  );
-}
-
-function ProjectSummaryCard({ p }: { p: ProjectReview }) {
-  return (
-    <div className="rounded-xl border border-line bg-surface-2/40 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-fg">{p.projectName}</span>
-        <Delta value={p.healthDelta} />
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-y-2 text-xs">
-        <SummaryField label="Tasks done" value={String(p.tasksCompleted)} />
-        <SummaryField
-          label="Milestone"
-          value={p.milestoneProgressDelta !== 0 ? `+${p.milestoneProgressDelta}%` : `${p.milestoneProgressCurrent}%`}
-        />
-        <SummaryField label="Decisions" value={String(p.newDecisions)} />
-        <SummaryField label="Signals" value={String(p.signalCount)} warn={p.signalCount > 0} />
-      </div>
-      <div className="mt-3 text-xs font-medium text-muted">{p.status}</div>
-    </div>
-  );
-}
-
-function SummaryField({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wide text-faint">{label}</div>
-      <div className={cn("font-semibold", warn ? "text-warning" : "text-fg")}>{value}</div>
-    </div>
-  );
-}
-
-function MomentumRow({ kind, name, reason }: { kind: "strongest" | "weakest"; name: string; reason: string }) {
-  const up = kind === "strongest";
-  return (
-    <div className="rounded-xl border border-line bg-surface-2/40 p-3.5">
-      <div className="flex items-center gap-2">
-        {up ? <TrendingUp className="h-4 w-4 text-success" /> : <TrendingDown className="h-4 w-4 text-warning" />}
-        <span className="text-xs font-semibold uppercase tracking-wide text-faint">
-          {up ? "Strongest momentum" : "Weakest momentum"}
-        </span>
-      </div>
-      <div className="mt-1.5 text-sm font-semibold text-fg">{name}</div>
-      <p className="mt-0.5 text-xs text-muted">{reason}</p>
-    </div>
-  );
-}
-
-function MiniStat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
-  return (
-    <div className="rounded-lg bg-surface-2/40 p-3">
-      <div className={cn("text-xl font-bold tabular-nums", warn ? "text-warning" : "text-fg")}>{value}</div>
-      <div className="text-[11px] text-faint">{label}</div>
-    </div>
-  );
-}
-
-function ActivityRow({ icon, label, value }: { icon?: React.ReactNode; label: string; value: number }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="flex items-center gap-2 text-muted">
-        {icon && <span className="text-faint">{icon}</span>}
-        {label}
-      </span>
-      <span className="font-semibold text-fg tabular-nums">{value}</span>
-    </div>
+    <dl className="divide-y divide-line text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-baseline justify-between gap-3 py-2">
+          <dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

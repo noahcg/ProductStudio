@@ -1,18 +1,10 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import {
-  CheckCircle2,
-  CircleHelp,
-  RotateCcw,
-  Plus,
-  Search,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import type { Decision, DecisionInput, DecisionStatus } from "@/lib/domain";
 import { cn } from "@/lib/utils";
-import { Card, Badge, PageHeading, Button, Input, Select } from "@/components/ui";
+import { PageHeading, Button, Input, Select } from "@/components/ui";
 import { filterDecisions } from "./filter";
 import { DecisionForm } from "./decision-form";
 import {
@@ -21,14 +13,18 @@ import {
   deleteDecisionAction,
 } from "@/app/decisions/actions";
 
-const statusMeta: Record<
-  DecisionStatus,
-  { tone: "high" | "planning" | "content"; icon: typeof CheckCircle2; chip: string }
-> = {
-  Decided: { tone: "high", icon: CheckCircle2, chip: "bg-success/15 text-success" },
-  Open: { tone: "planning", icon: CircleHelp, chip: "bg-info/15 text-info" },
-  Revisit: { tone: "content", icon: RotateCcw, chip: "bg-warning/15 text-warning" },
+const statusColors: Record<DecisionStatus, string> = {
+  Decided: "text-success",
+  Open: "text-info",
+  Revisit: "text-warning",
 };
+
+const decisionDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 type OptimisticAction =
   | { type: "add"; decision: Decision }
@@ -48,6 +44,7 @@ export function DecisionsView({
 }) {
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
+  const [status, setStatus] = useState("all");
   const [modal, setModal] = useState<Modal>(initialModal === "new" ? { mode: "new" } : { mode: "closed" });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -67,8 +64,15 @@ export function DecisionsView({
   );
 
   const projectName = (id?: string) => projects.find((p) => p.id === id)?.name;
-  const filtered = filterDecisions(optimistic, { projectId: projectFilter, query });
-  const openCount = optimistic.filter((d) => d.status !== "Decided").length;
+  const filtered = filterDecisions(optimistic, { projectId: projectFilter, query })
+    .filter((decision) => status === "all" || decision.status === status);
+  const filtering = query.trim() !== "" || projectFilter !== "all" || status !== "all";
+
+  function clearFilters() {
+    setQuery("");
+    setProjectFilter("all");
+    setStatus("all");
+  }
 
   function close() {
     setModal({ mode: "closed" });
@@ -97,6 +101,7 @@ export function DecisionsView({
 
   function remove(d: Decision) {
     if (!confirm(`Delete “${d.title}”? This can't be undone.`)) return;
+    setError(null);
     startTransition(async () => {
       applyOptimistic({ type: "remove", id: d.id });
       const res = await deleteDecisionAction(d.id);
@@ -105,68 +110,63 @@ export function DecisionsView({
   }
 
   return (
-    <div>
-      <PageHeading
-        title="Decisions"
-        subtitle="Product memory — the calls you've made, why, and what you traded off."
-        right={
-          <div className="flex items-center gap-2">
-            <Badge tone="planning">{openCount} open</Badge>
-            <Badge tone="high">{optimistic.length - openCount} decided</Badge>
-            <Button variant="primary" onClick={() => setModal({ mode: "new" })} className="ml-1">
-              <Plus className="h-4 w-4" /> New decision
-            </Button>
+    <>
+      <PageHeading title="Decisions" subtitle="Record decisions, their rationale, and trade-offs." />
+      <div className="app-workspace">
+        <div className="workspace-toolbar">
+          <div className="relative min-w-0 grow basis-48">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <Input
+              type="search"
+              aria-label="Search decisions"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search decisions…"
+              className="bg-bg-elevated pl-9"
+            />
           </div>
-        }
-      />
-
-      {/* Toolbar */}
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search decisions, rationale, tags…"
-            className="pl-9"
-          />
+          <Select aria-label="Filter by project" value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="w-auto max-w-full bg-bg-elevated">
+            <option value="all">All projects</option>
+            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+          </Select>
+          <Select aria-label="Filter by decision status" value={status} onChange={(event) => setStatus(event.target.value)} className="w-auto bg-bg-elevated">
+            <option value="all">All statuses</option>
+            {Object.keys(statusColors).map((label) => <option key={label}>{label}</option>)}
+          </Select>
+          <Button variant="primary" onClick={() => { setError(null); setModal({ mode: "new" }); }}>
+            <Plus size={16} /> New decision
+          </Button>
         </div>
-        <Select
-          value={projectFilter}
-          onChange={(e) => setProjectFilter(e.target.value)}
-          className="sm:w-56"
-        >
-          <option value="all">All projects</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
+        {error && modal.mode === "closed" && <p role="alert" className="px-5 py-3 text-sm text-danger">{error}</p>}
+        <section className="workspace-section" aria-label="Decision log">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 className="text-base font-semibold">Decision log</h2>
+            <span className="text-xs tabular-nums text-muted" aria-live="polite">{filtered.length} {filtered.length === 1 ? "decision" : "decisions"}</span>
+          </div>
+          {filtered.length > 0 ? (
+            <ul className="divide-y divide-line">
+              {filtered.map((decision) => (
+                <DecisionRow
+                  key={decision.id}
+                  decision={decision}
+                  projectName={projectName(decision.projectId)}
+                  pending={pending}
+                  onEdit={() => { setError(null); setModal({ mode: "edit", decision }); }}
+                  onDelete={() => remove(decision)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-6">
+              <p className="text-sm text-muted">{filtering ? "No decisions match these filters." : "No decisions recorded yet."}</p>
+              {filtering && <Button variant="link" onClick={clearFilters}>Clear filters</Button>}
+            </div>
+          )}
+        </section>
       </div>
 
-      {filtered.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {filtered.map((d) => (
-            <DecisionCard
-              key={d.id}
-              decision={d}
-              projectName={projectName(d.projectId)}
-              onEdit={() => setModal({ mode: "edit", decision: d })}
-              onDelete={() => remove(d)}
-            />
-          ))}
-        </div>
-      ) : (
-        <EmptyState
-          total={optimistic.length}
-          query={query}
-          projectName={projectFilter !== "all" ? projectName(projectFilter) : undefined}
-          onCreate={() => setModal({ mode: "new" })}
-        />
-      )}
-
       <DecisionForm
+        key={modal.mode === "edit" ? modal.decision.id : modal.mode}
         open={modal.mode !== "closed"}
         initial={modal.mode === "edit" ? modal.decision : null}
         projects={projects}
@@ -175,117 +175,44 @@ export function DecisionsView({
         onSubmit={submit}
         onClose={close}
       />
-    </div>
+    </>
   );
 }
 
-function DecisionCard({
-  decision: d,
+function DecisionRow({
+  decision,
   projectName,
+  pending,
   onEdit,
   onDelete,
 }: {
   decision: Decision;
   projectName?: string;
+  pending: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const meta = statusMeta[d.status];
-  const Icon = meta.icon;
+  const date = new Date(decision.dateIso);
   return (
-    <Card className="group p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg", meta.chip)}>
-            <Icon className="h-4 w-4" />
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3 sm:gap-4">
+      <details className="min-w-0">
+        <summary className="cursor-pointer py-1 text-sm font-semibold">
+          {decision.title}
+          <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 pl-4 text-xs font-normal text-muted">
+            <span>{projectName ?? "Studio"}</span>
+            {Number.isFinite(date.getTime()) && <time dateTime={decision.dateIso}>{decisionDate.format(date)}</time>}
+            <span className={cn("font-medium", statusColors[decision.status])}>{decision.status}</span>
           </span>
-          <div>
-            <h3 className="text-[15px] font-semibold leading-snug text-fg">{d.title}</h3>
-            <div className="mt-0.5 text-xs text-muted">
-              {projectName ?? "Studio"} ·{" "}
-              {new Date(d.dateIso).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <Badge tone={meta.tone}>{d.status}</Badge>
-          <button
-            aria-label="Edit"
-            onClick={onEdit}
-            className="grid h-7 w-7 place-items-center rounded-md text-faint opacity-0 transition-colors hover:bg-surface-2 hover:text-fg group-hover:opacity-100"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            aria-label="Delete"
-            onClick={onDelete}
-            className="grid h-7 w-7 place-items-center rounded-md text-faint opacity-0 transition-colors hover:bg-surface-2 hover:text-danger group-hover:opacity-100"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        </summary>
+        {decision.decision && <p className="mt-2 whitespace-pre-wrap text-sm text-fg">{decision.decision}</p>}
+        {decision.rationale && <p className="mt-3 whitespace-pre-wrap text-sm text-muted"><strong className="font-medium text-fg">Rationale</strong><br />{decision.rationale}</p>}
+        {decision.tradeoffs && <p className="mt-2 whitespace-pre-wrap text-sm text-muted"><strong className="font-medium text-fg">Trade-offs</strong><br />{decision.tradeoffs}</p>}
+        {decision.tags.length > 0 && <p className="mt-2 text-xs text-muted">{decision.tags.join(" · ")}</p>}
+      </details>
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-surface-2" aria-label={`Edit ${decision.title}`} title="Edit decision" onClick={onEdit} disabled={pending}><Pencil size={15} /></Button>
+        <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-surface-2 hover:text-danger" aria-label={`Delete ${decision.title}`} title="Delete decision" onClick={onDelete} disabled={pending}><Trash2 size={15} /></Button>
       </div>
-
-      {d.decision && (
-        <p className="mt-3 border-l-2 border-accent/40 pl-3 text-sm font-medium text-fg">{d.decision}</p>
-      )}
-      <p className="mt-3 text-sm leading-relaxed text-muted">{d.rationale}</p>
-      {d.tradeoffs && (
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          <span className="font-medium text-faint">Trade-offs: </span>
-          {d.tradeoffs}
-        </p>
-      )}
-
-      {d.tags.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {d.tags.map((t) => (
-            <span
-              key={t}
-              className="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] text-muted ring-1 ring-inset ring-line"
-            >
-              #{t}
-            </span>
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function EmptyState({
-  total,
-  query,
-  projectName,
-  onCreate,
-}: {
-  total: number;
-  query: string;
-  projectName?: string;
-  onCreate: () => void;
-}) {
-  let message: string;
-  let showCreate = true;
-  if (total === 0) {
-    message = "No decisions yet. Capture your first product decision.";
-  } else if (query.trim()) {
-    message = `No decisions match “${query.trim()}”.`;
-    showCreate = false;
-  } else if (projectName) {
-    message = `No decisions for ${projectName} yet.`;
-  } else {
-    message = "No decisions to show.";
-    showCreate = false;
-  }
-
-  return (
-    <Card className="flex flex-col items-center justify-center gap-4 p-12 text-center">
-      <p className="text-sm text-muted">{message}</p>
-      {showCreate && (
-        <Button variant="primary" onClick={onCreate}>
-          <Plus className="h-4 w-4" /> New decision
-        </Button>
-      )}
-    </Card>
+    </li>
   );
 }

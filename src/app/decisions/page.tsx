@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { getDecisions, getProjects } from "@/lib/data";
 import { DecisionsView } from "@/components/decisions/decisions-view";
+
+export const metadata: Metadata = { title: "Decisions" };
 
 // Mutable CRUD surface — render per request so writes are reflected immediately.
 export const dynamic = "force-dynamic";

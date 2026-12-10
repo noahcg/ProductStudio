@@ -42,7 +42,6 @@ export function SettingsMenu() {
     <div ref={ref} className="relative">
       <button
         aria-label="Settings"
-        aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-fg"
@@ -52,10 +51,9 @@ export function SettingsMenu() {
 
       {open && (
         <div
-          role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-line bg-bg-elevated p-4 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.7)]"
+          className="fixed right-3 top-16 z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-lg sm:absolute sm:right-0 sm:top-full border border-line bg-bg-elevated p-4 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.7)]"
         >
-          <div className="text-xs font-semibold uppercase tracking-wide text-faint">Appearance</div>
+          <div className="text-sm font-semibold text-fg">Appearance</div>
 
           <div className="mt-3 flex items-start justify-between gap-3">
             <div>
@@ -85,9 +83,6 @@ export function SettingsMenu() {
             </button>
           </div>
 
-          <p className="mt-3 border-t border-line pt-3 text-[11px] text-faint">
-            Atmosphere shows in dark mode. Default: Enabled.
-          </p>
         </div>
       )}
     </div>

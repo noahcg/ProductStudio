@@ -27,6 +27,7 @@ type ProjectFormProps = {
   pending: boolean;
   error?: string | null;
   onSubmit: (input: ProjectInput) => void;
+  onDelete?: () => void;
   onClose: () => void;
 };
 
@@ -42,6 +43,7 @@ function ProjectFormFields({
   pending,
   error,
   onSubmit,
+  onDelete,
   onClose,
 }: ProjectFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
@@ -136,7 +138,8 @@ function ProjectFormFields({
 
           {error && <p className="text-sm text-danger">{error}</p>}
 
-          <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+            {onDelete && <Button type="button" variant="ghost" className="mr-auto text-danger hover:text-danger" disabled={pending} onClick={onDelete}>Delete project</Button>}
             <Button type="button" variant="subtle" onClick={onClose}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={pending}>
               {pending ? "Saving..." : initial ? "Save changes" : "Create project"}

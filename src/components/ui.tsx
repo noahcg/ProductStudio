@@ -34,6 +34,30 @@ export function CardHeader({
   );
 }
 
+export function WorkspaceSection({
+  id,
+  title,
+  action,
+  className,
+  children,
+}: {
+  id?: string;
+  title: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className={cn("workspace-section", className)}>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h2 className="text-base font-semibold text-fg">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /* ---------- Badge ---------- */
 
 const badgeTones = {

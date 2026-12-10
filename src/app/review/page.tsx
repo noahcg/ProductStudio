@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { getWeeklyReview, getReviewHistory } from "@/lib/data";
 import { ReviewView } from "@/components/review/review-view";
+
+export const metadata: Metadata = { title: "Weekly Review" };
 
 // The review synthesizes live pipeline data (tasks are editable elsewhere), so
 // render per request to reflect the current state.

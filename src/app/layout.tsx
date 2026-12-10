@@ -5,7 +5,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { getAttentionInbox } from "@/lib/data";
 
 export const metadata: Metadata = {
-  title: "Product Studio",
+  title: { default: "Product Studio", template: "%s · Product Studio" },
   description: "Your personal founder operating system — what should I work on next?",
 };
 
@@ -30,7 +30,7 @@ export default async function RootLayout({
         <div className="atmosphere" aria-hidden="true" />
         <ThemeProvider>
           <AppHeader inbox={inbox} />
-          <main className="mx-auto w-full max-w-[1400px] px-6 pb-16 pt-6">
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1400px] px-4 pb-12 pt-6 sm:px-6 sm:pb-16">
             {children}
           </main>
         </ThemeProvider>
